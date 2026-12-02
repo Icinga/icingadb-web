@@ -3,6 +3,19 @@
 Please make sure to always read our [Upgrading](https://icinga.com/docs/icinga-db-web/latest/doc/05-Upgrading/)
 documentation before switching to a new version.
 
+## 1.5.1
+
+All included changes can be found on the milestone: https://github.com/Icinga/icingadb-web/milestone/18?closed=1
+
+### Fixes
+
+* Changing the selected columns in tabular view no longer affects other controls like the searchbar. #1453
+* The json/csv export no longer restricts columns when the columns url parameter is not set. #1462
+* Service related history entries are no longer unintentionally hidden for users with certain restrictions. #1456
+* The information displayed for comment/acknowledgement with an expiry time is now always correct. #1478
+* Poor performance in the service history is fixed. #1470
+* Global search with '*' no longer shows a stacktrace. #1469
+
 ## 1.5.0
 
 All included changes can be found on the milestone: https://github.com/Icinga/icingadb-web/milestone/16?closed=1
