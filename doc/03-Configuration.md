@@ -139,6 +139,31 @@ For this you need an `ApiUser` object with at least the following permissions on
     also configure the secondary master's API command transport.
     Icinga DB Web then uses this transport if the primary one is not available.
 
+### Timeout and Reconnects
+
+Command transports are stored in `/etc/icingaweb2/modules/icingadb/commandtransports.ini`.
+Each transport accepts the following optional settings, which can also be set in the UI:
+
+| Option    | Description                                                                                                                                                                                                             | Default       |
+|-----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------|
+| timeout   | Maximum time in seconds to wait when sending a command.                                                                                                                                                                 | **15**        |
+| reconnect | If enabled, a command is not rejected immediately if the API refuses the connection (e.g. while Icinga 2 reloads). Instead, Icinga DB Web reconnects every second until the API is available or `timeout` expires. | **0 (false)** |
+
+Reconnects are only attempted if the connection could not be established, i.e. if no command reached Icinga 2.
+If the API does not respond after a command has been sent, the command is not sent again.
+If the timeout expires, the next configured transport is tried, if there is one.
+
+```
+[icinga2-master1]
+transport = "api"
+host = "master1.example.com"
+port = "5665"
+username = "icingadb-web"
+password = "CHANGEME"
+timeout = "60"
+reconnect = "1"
+```
+
 ## General Configuration
 
 You can adjust some default values of options users have while interacting with particular dialogs in the UI. (e.g. While acknowledging a problem)

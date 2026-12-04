@@ -56,6 +56,23 @@ class ApiTransportForm extends CompatForm
             'label'         => t('API Password')
         ]);
 
+        $this->addElement('number', 'timeout', [
+            'label'         => t('Timeout'),
+            'min'           => 1,
+            'placeholder'   => 15,
+            'description'   => t('Maximum time in seconds to wait when sending a command (default: 15)')
+        ]);
+
+        $this->addElement('checkbox', 'reconnect', [
+            'label'             => t('Reconnect'),
+            'checkedValue'      => '1',
+            'uncheckedValue'    => '0',
+            'description'       => t(
+                'Whether to reconnect if the API is unavailable (e.g. while Icinga 2 reloads),'
+                . ' instead of rejecting the command immediately. Reconnects are attempted until the timeout expires'
+            )
+        ]);
+
         $this->addElement('submit', 'btn_submit', [
             'label' => t('Save')
         ]);

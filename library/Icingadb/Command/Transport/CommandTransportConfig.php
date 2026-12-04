@@ -26,7 +26,9 @@ class CommandTransportConfig extends IniRepository
             'host',
             'port',
             'username',
-            'password'
+            'password',
+            'timeout',
+            'reconnect'
         ]
     ];
 }
