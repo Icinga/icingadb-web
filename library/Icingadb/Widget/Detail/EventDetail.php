@@ -5,6 +5,7 @@
 
 namespace Icinga\Module\Icingadb\Widget\Detail;
 
+use DateTime;
 use Icinga\Application\Config;
 use Icinga\Date\DateFormatter;
 use Icinga\Module\Icingadb\Common\Auth;
@@ -473,7 +474,10 @@ class EventDetail extends BaseHtmlElement
                     [new Icon('user'), $comment->removed_by]
                 );
             }
-        } elseif (isset($comment->expire_time)) {
+        } elseif (
+            isset($comment->expire_time)
+            && ($this->event->event_type === 'comment_remove' || $comment->expire_time <= new DateTime())
+        ) {
             $removedInfo[] = new HtmlElement('h2', null, Text::create(t('This comment has expired')));
             $removedInfo[] = new HorizontalKeyValue(
                 t('Expired On'),
