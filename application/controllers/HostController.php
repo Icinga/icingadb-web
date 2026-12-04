@@ -496,6 +496,7 @@ class HostController extends Controller
         $suggestions = (new ObjectSuggestions())
             ->setModel(History::class)
             ->setBaseFilter(Filter::equal('host.id', $this->host->id))
+            ->setValueFilter(Filter::unlike('history.service_id', '*'))
             ->forRequest($this->getServerRequest());
 
         $this->getDocument()->addHtml($suggestions);

@@ -14,6 +14,7 @@ use ipl\Html\HtmlElement;
 use ipl\Orm\Model;
 use ipl\Stdlib\BaseFilter;
 use ipl\Stdlib\Filter;
+use ipl\Stdlib\Filter\Rule;
 use ipl\Web\Control\SearchBar\Suggestions;
 
 class ObjectSuggestions extends Suggestions
@@ -30,6 +31,9 @@ class ObjectSuggestions extends Suggestions
 
     /** @var ?array<string, string> */
     protected ?array $fixedColumns = null;
+
+    /** @var ?Rule Additional filter on the suggestion model when looking up column values */
+    protected ?Rule $valueFilter = null;
 
     public function __construct()
     {
@@ -82,6 +86,20 @@ class ObjectSuggestions extends Suggestions
         return $this->model;
     }
 
+    /**
+     * Set an additional filter for value suggestions
+     *
+     * @param Rule $filter Filter relative to the suggestion model
+     *
+     * @return $this
+     */
+    public function setValueFilter(Rule $filter): static
+    {
+        $this->valueFilter = $filter;
+
+        return $this;
+    }
+
     protected function shouldShowRelationFor(string $column): bool
     {
         return QueryColumnsProvider::shouldShowRelationFor($column, $this->getModel());
@@ -114,6 +132,10 @@ class ObjectSuggestions extends Suggestions
         $model = $this->getModel();
         $query = $model::on($this->getDb());
         $query->limit(static::DEFAULT_LIMIT);
+
+        if ($this->valueFilter !== null) {
+            $query->filter($this->valueFilter);
+        }
 
         $provider = new QueryValuesProvider($query, $column, $searchTerm, $searchFilter);
 
