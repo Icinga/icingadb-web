@@ -353,13 +353,10 @@ class RedundancygroupController extends Controller
         $filter = Filter::all(Filter::equal('child.redundancy_group_id', $this->groupId));
 
         if ($this->getRequest()->getActionName() === 'acknowledge') {
-            $positiveUnlike = Filter::unlike('child.service_id', '*');
-            $positiveUnlike->metaData()->set('treat-positively', true);
-
             $filter->add(
                 Filter::any(
                     Filter::all(
-                        $positiveUnlike,
+                        Filter::unlike('service_id', '*'),
                         Filter::equal('host.state.is_problem', 'y'),
                         Filter::equal('host.state.is_acknowledged', 'n')
                     ),
