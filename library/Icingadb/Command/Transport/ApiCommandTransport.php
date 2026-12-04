@@ -6,7 +6,9 @@
 namespace Icinga\Module\Icingadb\Command\Transport;
 
 use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\GuzzleException;
+use Psr\Http\Message\ResponseInterface;
 use Icinga\Application\Hook\AuditHook;
 use Icinga\Application\Logger;
 use Icinga\Exception\Json\JsonDecodeException;
@@ -20,8 +22,17 @@ use Icinga\Util\Json;
  */
 class ApiCommandTransport implements CommandTransportInterface
 {
-    /** @var int Used timeout when sending a command */
+    /** @var int Default timeout in seconds when sending a command */
     protected const SEND_TIMEOUT = 15;
+
+    /** @var float Seconds to wait between connection attempts while the API is unavailable */
+    protected const RECONNECT_INTERVAL = 1.0;
+
+    /** @var int[] cURL error codes which guarantee that no request has reached the API */
+    protected const RECONNECTABLE_CURL_ERRORS = [
+        7,  // CURLE_COULDNT_CONNECT (e.g. connection refused while Icinga 2 reloads)
+        35  // CURLE_SSL_CONNECT_ERROR (e.g. TLS handshake aborted while Icinga 2 reloads)
+    ];
 
     /**
      * Transport identifier
@@ -62,6 +73,22 @@ class ApiCommandTransport implements CommandTransportInterface
      * @var string
      */
     protected $username;
+
+    /**
+     * Timeout in seconds when sending a command
+     *
+     * @var int
+     */
+    protected $timeout = self::SEND_TIMEOUT;
+
+    /**
+     * Whether to reconnect while the API refuses connections (e.g. while Icinga 2 reloads)
+     *
+     * Reconnects are attempted until the timeout expires.
+     *
+     * @var bool
+     */
+    protected $reconnect = false;
 
     /**
      * Create a new API command transport
@@ -200,6 +227,145 @@ class ApiCommandTransport implements CommandTransportInterface
     }
 
     /**
+     * Get the timeout in seconds
+     *
+     * @return int
+     */
+    public function getTimeout(): int
+    {
+        return $this->timeout;
+    }
+
+    /**
+     * Set the timeout in seconds
+     *
+     * @param int|string|null $timeout Null or an empty string resets the timeout to the default
+     *
+     * @return $this
+     */
+    public function setTimeout(int|string|null $timeout): self
+    {
+        if ($timeout === null || $timeout === '') {
+            $this->timeout = static::SEND_TIMEOUT;
+
+            return $this;
+        }
+
+        if (! is_int($timeout) && ! ctype_digit(trim($timeout))) {
+            throw new \InvalidArgumentException(sprintf('Invalid timeout "%s", expected an integer', $timeout));
+        }
+
+        $timeout = (int) $timeout;
+        if ($timeout < 1) {
+            throw new \InvalidArgumentException(sprintf('Invalid timeout "%d", expected at least 1', $timeout));
+        }
+
+        $this->timeout = $timeout;
+
+        return $this;
+    }
+
+    /**
+     * Get whether to reconnect while the API refuses connections
+     *
+     * @return bool
+     */
+    public function getReconnect(): bool
+    {
+        return $this->reconnect;
+    }
+
+    /**
+     * Set whether to reconnect while the API refuses connections (e.g. while Icinga 2 reloads)
+     *
+     * Reconnects are attempted until the timeout expires.
+     *
+     * @param bool|int|string|null $reconnect Accepts boolean-like ini values, e.g. 1, 0, "y", "n", "true", "false"
+     *
+     * @return $this
+     */
+    public function setReconnect(bool|int|string|null $reconnect): self
+    {
+        if (is_string($reconnect)) {
+            $value = strtolower(trim($reconnect));
+            $reconnect = $value === 'y' || filter_var($value, FILTER_VALIDATE_BOOLEAN);
+        }
+
+        $this->reconnect = (bool) $reconnect;
+
+        return $this;
+    }
+
+    /**
+     * Get whether the given exception guarantees that no request has reached the API
+     *
+     * @param GuzzleException $e
+     *
+     * @return bool
+     */
+    protected function isReconnectable(GuzzleException $e): bool
+    {
+        if (! $e instanceof ConnectException) {
+            return false;
+        }
+
+        $errno = $e->getHandlerContext()['errno'] ?? null;
+        if ($errno === null && preg_match('/^cURL error (\d+):/', ltrim($e->getMessage()), $matches)) {
+            $errno = (int) $matches[1];
+        }
+
+        return in_array($errno, static::RECONNECTABLE_CURL_ERRORS, true);
+    }
+
+    /**
+     * Perform a POST request against the API
+     *
+     * If reconnects are enabled, connection attempts are repeated until the API is available,
+     * for at most the timeout in total.
+     *
+     * @param string $uri
+     * @param array $options
+     *
+     * @return ResponseInterface
+     *
+     * @throws GuzzleException
+     */
+    protected function post(string $uri, array $options): ResponseInterface
+    {
+        $timeout = $this->getTimeout();
+        if (! $this->getReconnect()) {
+            return (new Client(['timeout' => $timeout]))->post($uri, $options);
+        }
+
+        $deadline = microtime(true) + $timeout;
+        $attempt = 0;
+        while (true) {
+            $remaining = $deadline - microtime(true);
+            $attempt++;
+
+            try {
+                return (new Client(['timeout' => max($remaining, 0.001)]))->post($uri, $options);
+            } catch (GuzzleException $e) {
+                $remaining = $deadline - microtime(true);
+                if (! $this->isReconnectable($e) || $remaining <= static::RECONNECT_INTERVAL) {
+                    throw $e;
+                }
+
+                Logger::debug(
+                    'Icinga 2 API "%s:%u" is unavailable (attempt %d), retrying in %.1f seconds: %s',
+                    $this->getHost(),
+                    $this->getPort(),
+                    $attempt,
+                    static::RECONNECT_INTERVAL,
+                    $e->getMessage()
+                );
+
+                usleep((int) (static::RECONNECT_INTERVAL * 1000000));
+            }
+        }
+    }
+
+    /**
      * Get URI for endpoint
      *
      * @param   string  $endpoint
@@ -241,20 +407,19 @@ class ApiCommandTransport implements CommandTransportInterface
         }
 
         try {
-            $response = (new Client(['timeout' => static::SEND_TIMEOUT]))
-                ->post($this->getUriFor($command->getEndpoint()), [
-                    'auth'          => [$this->getUsername(), $this->getPassword()],
-                    'headers'       => $headers,
-                    'json'          => $command->getData(),
-                    'http_errors'   => false,
-                    'verify'        => false
-                ]);
+            $response = $this->post($this->getUriFor($command->getEndpoint()), [
+                'auth'          => [$this->getUsername(), $this->getPassword()],
+                'headers'       => $headers,
+                'json'          => $command->getData(),
+                'http_errors'   => false,
+                'verify'        => false
+            ]);
         } catch (GuzzleException $e) {
             if (str_starts_with(ltrim($e->getMessage()), 'cURL error 28:')) {
                 throw new ApiCommandException(t(
                     'No response from the Icinga 2 API received after %d seconds.'
                     . ' Please make sure the action has not been performed, before retrying'
-                ), static::SEND_TIMEOUT, $e);
+                ), $this->getTimeout(), $e);
             }
 
             throw (new CommandTransportException(
@@ -326,7 +491,7 @@ class ApiCommandTransport implements CommandTransportInterface
     public function probe()
     {
         try {
-            $response = (new Client(['timeout' => static::SEND_TIMEOUT]))
+            $response = (new Client(['timeout' => $this->getTimeout()]))
                 ->get($this->getUriFor(''), [
                     'auth'          => [$this->getUsername(), $this->getPassword()],
                     'headers'       => ['Accept' => 'application/json'],
