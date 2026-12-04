@@ -3,6 +3,15 @@
 Please make sure to always read our [Upgrading](https://icinga.com/docs/icinga-db-web/latest/doc/05-Upgrading/)
 documentation before switching to a new version.
 
+## 1.5.2
+
+All included changes can be found on the milestone: https://github.com/Icinga/icingadb-web/milestone/19?closed=1
+
+### Fixes
+
+* Broken search suggestions in object related views #1484
+* Recently created comment with an expiry date is always shown as already expired #1486
+
 ## 1.5.1
 
 All included changes can be found on the milestone: https://github.com/Icinga/icingadb-web/milestone/18?closed=1
