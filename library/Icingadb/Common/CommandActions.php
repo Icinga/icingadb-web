@@ -290,6 +290,9 @@ trait CommandActions
         $this->assertIsGrantedOnCommandTargets('icingadb/command/downtime/schedule');
 
         switch ($this->getCommandTargetModel()->getTableName()) {
+            case 'dependency_node':
+                // Only to keep the previous behavior,
+                // since \Icinga\Module\Icingadb\Data\DependencyNodes::getModel() changed
             case 'host':
                 $this->setTitle(t('Schedule Host Downtime'));
                 $this->handleCommandForm(ScheduleHostDowntimeForm::class);

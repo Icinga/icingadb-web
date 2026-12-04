@@ -160,6 +160,9 @@ class ObjectAuthorization
         $roleExpressions = [];
         $rolesWithoutRestrictions = [];
 
+        // Redundancy groups are currently not considered here, because this only applies to multi select actions.
+        // These are only supported right now for dependency nodes, if the origin node is a redundancy group, and
+        // redundancy groups have only hosts and services as edge nodes, no redundancy groups.
         foreach ($this->getAuth()->getUser()->getRoles() as $role) {
             $roleFilter = Filter::all();
             if (($restriction = $role->getRestrictions('icingadb/filter/objects'))) {
@@ -176,7 +179,11 @@ class ObjectAuthorization
                 ($tableName === 'dependency_node' || $tableName === 'service')
                 && ($restriction = $role->getRestrictions('icingadb/filter/services'))
             ) {
-                $roleFilter->add($this->parseRestriction($restriction, 'icingadb/filter/services'));
+                $serviceFilter = $this->parseRestriction($restriction, 'icingadb/filter/services');
+                $roleFilter->add(match ($tableName) {
+                    'dependency_node' => Filter::any(Filter::unlike('service_id', '*'), $serviceFilter),
+                    default => $serviceFilter
+                });
             }
 
             if ($roleFilter->isEmpty()) {

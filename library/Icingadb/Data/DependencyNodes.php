@@ -10,7 +10,6 @@ use Countable;
 use Icinga\Module\Icingadb\Common\Auth;
 use Icinga\Module\Icingadb\Common\Database;
 use Icinga\Module\Icingadb\Model\DependencyNode;
-use Icinga\Module\Icingadb\Model\Host;
 use ipl\Stdlib\Filter;
 use IteratorAggregate;
 
@@ -76,6 +75,6 @@ class DependencyNodes implements IteratorAggregate, Countable
 
     public function getModel()
     {
-        return new Host();
+        return new DependencyNode();
     }
 }
