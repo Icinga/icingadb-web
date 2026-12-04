@@ -46,6 +46,12 @@ class ReRoute implements RewriteFilterBehavior, RewritePathBehavior
                     $condition->metaData()->get('forceOptimization')
                 );
             }
+            if ($condition->metaData()->has('treat-positively')) {
+                $filter->metaData()->set(
+                    'treat-positively',
+                    $condition->metaData()->get('treat-positively')
+                );
+            }
 
             if (
                 in_array(substr($relation, 0, -1), self::MIXED_TYPE_RELATIONS)

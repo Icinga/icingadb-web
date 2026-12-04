@@ -495,10 +495,7 @@ class HostController extends Controller
     {
         $suggestions = (new ObjectSuggestions())
             ->setModel(History::class)
-            ->setBaseFilter(Filter::all(
-                Filter::equal('host_id', $this->host->id),
-                Filter::unlike('service_id', '*')
-            ))
+            ->setBaseFilter(Filter::equal('host.id', $this->host->id))
             ->forRequest($this->getServerRequest());
 
         $this->getDocument()->addHtml($suggestions);
@@ -508,7 +505,7 @@ class HostController extends Controller
     {
         $suggestions = (new ObjectSuggestions())
             ->setModel(Service::class)
-            ->setBaseFilter(Filter::equal('host_id', $this->host->id))
+            ->setBaseFilter(Filter::equal('host.id', $this->host->id))
             ->forRequest($this->getServerRequest());
 
         $this->getDocument()->addHtml($suggestions);

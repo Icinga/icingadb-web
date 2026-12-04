@@ -416,8 +416,8 @@ class ServiceController extends Controller
         $suggestions = (new ObjectSuggestions())
             ->setModel(History::class)
             ->setBaseFilter(Filter::all(
-                Filter::equal('service_id', $this->service->id),
-                Filter::equal('host_id', $this->service->host_id)
+                Filter::equal('service.id', $this->service->id),
+                Filter::equal('service.host_id', $this->service->host_id)
             ))
             ->forRequest($this->getServerRequest());
 
